@@ -1,53 +1,34 @@
-let Grid = require('./grid');
-let sortGrid = require('./sort-grid').sortGrid;
-let walkGrid = require('./walk-grid').walkGrid;
+'use strict';
 
-function memoize(memo,array,sortedArray){
-    let key = array.join('-');
-    memo[key] = sortedArray;
-    return memo;
+const { buildNetwork } = require('./network');
+
+function defaultCompare(a, b) {
+    return a < b ? -1 : a > b ? 1 : 0;
 }
 
-function sort(array, memo = {}){
-    let key = array.join('-');
-    if(memo[key]){
-        return memo[key];
-    }
-    let grid = new Grid(array);
-    if(grid.width === 2){
-        let sortedGridArray = walkGrid(sortGrid(grid));
-        return sortedGridArray;
-    }
-    let counter = 0;
-    while(counter <= grid.width){
-        // sort rows
-        Object.keys(grid.rows).forEach( row => {
-            if(row % 2 == 0){
-                grid.rows[row] = sort(grid.rows[row]);
-            } else {
-                grid.rows[row] = sort(grid.rows[row]).reverse();
+/**
+ * Sorts an array with the larry-sort network. Returns a new array and leaves
+ * the input untouched.
+ *
+ * @param {Array} array
+ * @param {(a, b) => number} [compare] standard comparator, ascending
+ */
+function sort(array, compare = defaultCompare) {
+    const network = buildNetwork(array.length);
+    const wires = array.slice();
+    for (const layer of network.layers) {
+        for (const [lo, hi] of layer) {
+            if (compare(wires[lo], wires[hi]) > 0) {
+                const tmp = wires[lo];
+                wires[lo] = wires[hi];
+                wires[hi] = tmp;
             }
-            //console.log('grid row', row, grid.rows[row])
-        });
-
-        counter++;
-
-        // sort columns
-        let sortedColumns = [];
-        
-        for(let i = 0; i < grid.length; i++){
-            let unSortedColumn = grid.getColumn(i);
-            //console.log('column', i, unSortedColumn)
-            let soretdColumn = sort(unSortedColumn);
-            //console.log('sortedColumn', soretdColumn);
-            sortedColumns.push(soretdColumn);
         }
-        grid.setRowsFromColumns(sortedColumns);
-        counter++;
     }
-    let sortedArray = walkGrid(grid);
-    memoize(memo, array, sortedArray);
-    return sortedArray;
+    return network.order.map(i => wires[i]);
 }
 
 module.exports = sort;
+module.exports.sort = sort;
+module.exports.buildNetwork = buildNetwork;
+module.exports.blocks = require('./blocks');
